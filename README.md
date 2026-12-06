@@ -34,11 +34,14 @@ Without it, the largest face is the main face. This stops a bigger face of anoth
 - `min_face_size`: faces whose shorter bbox side is below this are skipped (not refined). Very small, blurred or turned faces are unreliable.
 - `report`: one line per face (bbox, size, score, MAIN / refine / skip).
 
-### MiniMax H3 Refine Faces (no reference, all SEGS)
+### MiniMax H3 Refine Faces (all SEGS, optional reference)
 `H3RefineFaces` · category `model/latent/minimax`
 
-Runs a light MiniMax H3 img2img pass on every face in SEGS without an identity reference, then pastes each one back with a feathered edge.
-Use it on `other_segs` so the other people keep their own faces and only get sharper.
+Runs a light MiniMax H3 img2img pass on every face in SEGS, then pastes each one back with a feathered edge.
+Without a reference, use it on `other_segs` so the other people keep their own faces and only get sharper.
+
+- `reference_image` / `reference_image_2` (optional): fed to H3 as `<Picture 1>` / `<Picture 2>`, so every face is redrawn as that person.
+  Use this when all faces belong to one person (a character sheet). Leave empty for the old prompt-only refine.
 
 - `sigmas`: a low start sigma keeps the face, for example `0.45, 0.3, 0.15, 0.0`.
 - `resolution` (long side of each crop), `padding`, `feather`, `color_match`.
@@ -99,6 +102,12 @@ The InsightFace pretrained models are released for **non-commercial research onl
 - **Refine Faces** lightly refines the other faces without a reference (sigmas start 0.45).
 - Faces smaller than 48 px are skipped.
 - Extra model: `clip_vision_h.safetensors` in `models/clip_vision`.
+
+`example_workflows/character_sheet_face_refine_all.json` refines **every** face of an existing character sheet with one reference face.
+
+- Inputs: the sheet image and the reference face (`<Picture 1>`). No generation step, no main-face selection (21 nodes).
+- **Refine Faces** with `reference_image` connected, sigmas `0.6, 0.45, 0.3, 0.15, 0.0`, crop long side 768, 4-step lcm.
+- Small full-body faces gain the most. Back views are not detected and stay unchanged.
 
 `example_workflows/face_similarity_insightface_clip_dino.json` measures how much a generated image looks like a reference face.
 Image A is the reference face and image B is the image to check. It gives a 1:1 report (largest faces) and a grid of every face in B. Needs ComfyUI-Impact-Pack and ComfyUI-Impact-Subpack.

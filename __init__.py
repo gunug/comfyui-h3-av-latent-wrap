@@ -140,7 +140,8 @@ class FaceSegsSplitByReference:
 
 
 class H3RefineFaces:
-    """Refine every face in SEGS with a MiniMax H3 img2img pass (no identity reference) and paste them back."""
+    """Refine every face in SEGS with a MiniMax H3 img2img pass and paste them back.
+    Optional reference_image (and reference_image_2) is fed to H3 as <Picture 1>/<Picture 2> so every face keeps that identity."""
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -160,6 +161,9 @@ class H3RefineFaces:
                                   "tooltip": "Context around the face as a fraction of the bbox's longer side"}),
             "feather": ("FLOAT", {"default": 0.15, "min": 0.0, "max": 0.5, "step": 0.01}),
             "color_match": ("BOOLEAN", {"default": True}),
+        }, "optional": {
+            "reference_image": ("IMAGE", {"tooltip": "Identity reference -> <Picture 1>. Empty = prompt-only refine (old behaviour)."}),
+            "reference_image_2": ("IMAGE", {"tooltip": "Optional 2nd identity reference -> <Picture 2>."}),
         }}
 
     RETURN_TYPES = ("IMAGE",)
@@ -167,7 +171,7 @@ class H3RefineFaces:
     CATEGORY = "model/latent/minimax"
 
     def refine(self, image, segs, model, clip, vae, sampler, sigmas, noise_seed, prompt,
-               resolution, padding, feather, color_match):
+               resolution, padding, feather, color_match, reference_image=None, reference_image_2=None):
         import torch.nn.functional as F
         import nodes
         from comfy_extras.nodes_minimax_h3 import MiniMaxH3ReferenceToVideo
@@ -176,6 +180,11 @@ class H3RefineFaces:
         out = image[0:1].clone()
         _, H, W, _ = out.shape
         cond = None
+        refs = {}
+        if reference_image is not None:
+            refs["ref_image_0"] = reference_image[0:1]
+        if reference_image_2 is not None:
+            refs["ref_image_%d" % len(refs)] = reference_image_2[0:1]
         for i, seg in enumerate(segs[1]):
             x1, y1, x2, y2 = _seg_bbox(seg)
             side = int(max(x2 - x1, y2 - y1) * (1 + padding))
@@ -193,7 +202,8 @@ class H3RefineFaces:
 
             if cond is None or cond[1] != (tw, th):
                 c = MiniMaxH3ReferenceToVideo.execute(clip=clip, prompt=prompt, width=tw, height=th, length=5,
-                                                      ref_image_size="match", vae=vae)[0]
+                                                      ref_image_size="match", vae=vae,
+                                                      ref_images=refs or None)[0]
                 cond = (c, (tw, th))
             latent = {"samples": vae.encode(big.repeat(5, 1, 1, 1)[..., :3])}
             latent = MiniMaxH3WrapAVLatent().wrap(latent)[0]
