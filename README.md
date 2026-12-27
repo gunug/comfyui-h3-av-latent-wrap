@@ -32,6 +32,7 @@ With a `CLIP_VISION` input (for example `clip_vision_h.safetensors`), the main f
 Without it, the largest face is the main face. This stops a bigger face of another person from being refined into the reference identity.
 
 - `min_face_size`: faces whose shorter bbox side is below this are skipped (not refined). Very small, blurred or turned faces are unreliable.
+- `min_similarity` (optional, default 0): with `clip_vision`, if even the best face scores below this, no face is main (`main_segs` is empty), so a different person is not refined into the reference. 0 keeps the old behavior: always pick one.
 - `report`: one line per face (bbox, size, score, MAIN / refine / skip).
 
 ### MiniMax H3 Refine Faces (all SEGS, optional reference)

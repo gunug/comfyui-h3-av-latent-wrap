@@ -96,6 +96,8 @@ class FaceSegsSplitByReference:
                                       "tooltip": "Faces whose shorter bbox side is below this are dropped from 'others'"}),
         }, "optional": {
             "clip_vision": ("CLIP_VISION", {"tooltip": "Used to pick the face most similar to reference_face. Without it the largest face is main."}),
+            "min_similarity": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01,
+                                         "tooltip": "With clip_vision: if the best face scores below this, no face is main (main_segs is empty), so a different person is not refined into the reference. 0 = always pick one."}),
         }}
 
     RETURN_TYPES = ("SEGS", "SEGS", "STRING")
@@ -103,7 +105,7 @@ class FaceSegsSplitByReference:
     FUNCTION = "split"
     CATEGORY = "ImpactPack/Util"
 
-    def split(self, segs, image, reference_face, min_face_size, clip_vision=None):
+    def split(self, segs, image, reference_face, min_face_size, clip_vision=None, min_similarity=0.0):
         shape, items = segs
         items = list(items)
         if not items:
@@ -122,6 +124,9 @@ class FaceSegsSplitByReference:
                 scores.append(float((torch.nn.functional.normalize(e.float(), dim=-1) * ref).sum()))
             main_idx = max(range(len(items)), key=lambda i: scores[i])
             how = "clip similarity"
+            if min_similarity > 0 and scores[main_idx] < min_similarity:
+                main_idx = -1
+                how = f"clip similarity, best {max(scores):.3f} < min_similarity {min_similarity:.3f} -> no main"
         else:
             scores = [(lambda b: (b[2] - b[0]) * (b[3] - b[1]))(_seg_bbox(s)) for s in items]
             main_idx = max(range(len(items)), key=lambda i: scores[i])
@@ -136,7 +141,8 @@ class FaceSegsSplitByReference:
             if i != main_idx and size >= min_face_size:
                 others.append(seg)
         report = f"main picked by {how}\n" + "\n".join(lines)
-        return ((shape, [items[main_idx]]), (shape, others), report)
+        main = [items[main_idx]] if main_idx >= 0 else []
+        return ((shape, main), (shape, others), report)
 
 
 class H3RefineFaces:
